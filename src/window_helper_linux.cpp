@@ -33,8 +33,7 @@ void WindowHelperLinux::setupAlwaysOnTopForFullscreen(QWidget *widget)
         XInternAtom(display, "_NET_WM_STATE_ABOVE", False),
         XInternAtom(display, "_NET_WM_STATE_STICKY", False),
         XInternAtom(display, "_NET_WM_STATE_SKIP_TASKBAR", False),
-        XInternAtom(display, "_NET_WM_STATE_SKIP_PAGER", False)
-    };
+        XInternAtom(display, "_NET_WM_STATE_SKIP_PAGER", False)};
     XChangeProperty(display, windowId, wmState, XA_ATOM, 32, PropModeReplace,
                     reinterpret_cast<const unsigned char *>(states), 4);
     XFlush(display);

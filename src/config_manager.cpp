@@ -9,35 +9,37 @@
 #include <QXmlStreamReader>
 #include <QXmlStreamWriter>
 
-namespace {
-
-// A relative name used to land in whatever directory launched the app (often "/"
-// on macOS, which is not writable). Keep an absolute filename usable for tests.
-QString configPath(const QString &filename)
+namespace
 {
-    if (QFileInfo(filename).isAbsolute())
-        return filename;
 
-    const QString dir = QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation);
-    if (dir.isEmpty())
-        return filename;
+    // A relative name used to land in whatever directory launched the app (often "/"
+    // on macOS, which is not writable). Keep an absolute filename usable for tests.
+    QString configPath(const QString &filename)
+    {
+        if (QFileInfo(filename).isAbsolute())
+            return filename;
 
-    QDir().mkpath(dir);
-    return QDir(dir).filePath(filename);
-}
+        const QString dir = QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation);
+        if (dir.isEmpty())
+            return filename;
 
-QList<int> parsePair(const QString &text)
-{
-    QList<int> values;
-    for (const QString &part : text.split(',')) {
-        bool ok = false;
-        const int value = part.trimmed().toInt(&ok);
-        if (!ok)
-            return {};
-        values << value;
+        QDir().mkpath(dir);
+        return QDir(dir).filePath(filename);
     }
-    return values;
-}
+
+    QList<int> parsePair(const QString &text)
+    {
+        QList<int> values;
+        for (const QString &part : text.split(','))
+        {
+            bool ok = false;
+            const int value = part.trimmed().toInt(&ok);
+            if (!ok)
+                return {};
+            values << value;
+        }
+        return values;
+    }
 
 } // namespace
 
@@ -58,39 +60,54 @@ bool ConfigManager::loadSettings(const QString &filename)
         reader.name().toString() != QStringLiteral("ClouckConfig"))
         return false;
 
-    while (reader.readNextStartElement()) {
+    while (reader.readNextStartElement())
+    {
         const QString name = reader.name().toString();
         const QString text = reader.readElementText();
 
-        if (name == QStringLiteral("FontColor")) {
+        if (name == QStringLiteral("FontColor"))
+        {
             const QColor color(text);
             if (color.isValid())
                 m_fontColor = color;
-        } else if (name == QStringLiteral("BackgroundColor")) {
+        }
+        else if (name == QStringLiteral("BackgroundColor"))
+        {
             const QColor color(text);
             if (color.isValid())
                 m_backgroundColor = color;
-        } else if (name == QStringLiteral("FontSize")) {
+        }
+        else if (name == QStringLiteral("FontSize"))
+        {
             bool ok = false;
             const int size = text.toInt(&ok);
             if (ok)
                 m_fontSize = qBound(8, size, 72);
-        } else if (name == QStringLiteral("AlwaysOnTop")) {
+        }
+        else if (name == QStringLiteral("AlwaysOnTop"))
+        {
             m_alwaysOnTop = text.compare(QStringLiteral("true"), Qt::CaseInsensitive) == 0;
-        } else if (name == QStringLiteral("WindowPosition")) {
+        }
+        else if (name == QStringLiteral("WindowPosition"))
+        {
             const QList<int> point = parsePair(text);
             if (point.size() == 2)
                 m_windowPosition = QPoint(point[0], point[1]);
-        } else if (name == QStringLiteral("WindowSize")) {
+        }
+        else if (name == QStringLiteral("WindowSize"))
+        {
             const QList<int> dims = parsePair(text);
             if (dims.size() == 2)
                 m_windowSize = QSize(dims[0], dims[1]).expandedTo(QSize(100, 50));
-        } else if (name == QStringLiteral("TimeZone")) {
+        }
+        else if (name == QStringLiteral("TimeZone"))
+        {
             m_timeZoneId = QTimeZone(text.toUtf8()).isValid() ? text : QString();
         }
     }
 
-    if (reader.hasError()) {
+    if (reader.hasError())
+    {
         qWarning() << "Error reading config:" << reader.errorString();
         return false;
     }
@@ -100,7 +117,8 @@ bool ConfigManager::loadSettings(const QString &filename)
 bool ConfigManager::saveSettings(const QString &filename)
 {
     QFile file(configPath(filename));
-    if (!file.open(QIODevice::WriteOnly | QIODevice::Text)) {
+    if (!file.open(QIODevice::WriteOnly | QIODevice::Text))
+    {
         qWarning() << "Cannot write config:" << file.errorString();
         return false;
     }
