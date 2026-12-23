@@ -1,50 +1,89 @@
 # Clouck
 
-A small floating clock for full-screen work, built with Rust and Slint. [中文](README.zh.md)
+[中文](README.zh.md) · [Releases](https://github.com/MetalSO/clouck/releases) · [Build guide](#build-from-source)
+
+Clouck is a floating desktop clock built with Rust and Slint. Keep the time in sight while working in a full-screen editor.
 
 ![Clouck](docs/clock.png)
 
-Drag to move. Drag the lower-right corner to resize. Right-click to open preferences or quit.
+## Using Clouck
 
-Choose a palette or enter custom #RRGGBB colors. Preview changes to background opacity, font size and time zone before selecting **Apply**. Close the panel to discard edits. **Reset → Restore** also resets window placement.
+- **Move and resize** by dragging the clock or its lower-right corner.
+- **Appearance** — Right-click to preview five palettes or enter custom `#RRGGBB` colors. Adjust font size and background opacity independently.
+- **Time zone and stacking** — Choose local time or an IANA time zone. Select **Always on top** to keep the clock above other windows.
+- **Save or reset** — Choose **Apply** to save, or close preferences to discard changes. **Reset → Restore** also resets the time zone and window position.
 
 <details>
-<summary>Preferences</summary>
+<summary>Preview the settings panel</summary>
 
-<img src="docs/settings.png" width="368" alt="Clouck preferences with live preview">
+<img src="docs/settings.png" width="368" alt="Clock preferences with live preview">
 
 </details>
 
-## Build
+## Build from source
 
-Install rustup. The project pins Rust 1.100.1 in rust-toolchain.toml. On Windows use the MSVC toolchain and Visual Studio C++ build tools. Linux build dependencies are listed in [CI](.github/workflows/ci.yml).
+### 1. Choose a source version
+
+To build **v2.0.0**, run the commands below. Omit `--branch v2.0.0` for the latest **main** branch. If you already have the source, start in the repository root.
 
 ```sh
-cargo run --release --locked
-cargo test --locked
-cargo fmt --check
-cargo clippy --locked --all-targets -- -D warnings
+git clone --branch v2.0.0 https://github.com/MetalSO/clouck.git
+cd clouck
 ```
 
-The app uses the Winit backend and FemtoVG renderer. A graphical desktop with OpenGL support is required. Window stacking and positioning depend on the compositor, especially on Wayland. Exclusive full-screen overlays are not guaranteed.
+### 2. Prepare your platform
 
-## Settings
+Use [rustup](https://rustup.rs/) on all platforms. [rust-toolchain.toml](rust-toolchain.toml) selects Rust **1.100.1**. Cargo fetches Slint **1.19.1** as pinned in [Cargo.lock](Cargo.lock).
 
-The XML reader accepts the legacy ClouckConfig format. The background uses #AARRGGBB on disk. Window size is logical, position is in physical pixels. Check placement after migrating between scaling factors.
+| Platform | Requirements |
+| --- | --- |
+| Windows | Use the MSVC toolchain with the **Desktop development with C++** workload and Windows SDK in Visual Studio Build Tools. |
+| macOS | Use Xcode Command Line Tools (`xcode-select --install`). |
+| Linux | Use a C/C++ compiler, pkg-config and graphics libraries. On Ubuntu or Debian, run the commands below. |
 
-| Platform | File |
+```sh
+sudo apt update
+sudo apt install build-essential pkg-config libxkbcommon-dev libwayland-dev libfontconfig1-dev libgl1-mesa-dev
+```
+
+### 3. Build and run
+
+The same commands work on all three platforms. Choose the command for your preferred profile. `cargo run` builds the app before launching it.
+
+| Profile | Build only | Build and run |
+| --- | --- | --- |
+| Development (Dev) | `cargo build --locked` | `cargo run --locked` |
+| Optimized (Release) | `cargo build --release --locked` | `cargo run --release --locked` |
+
+| Platform | Dev binary | Release binary |
+| --- | --- | --- |
+| Windows | `target\debug\clouck.exe` | `target\release\clouck.exe` |
+| macOS / Linux | `target/debug/clouck` | `target/release/clouck` |
+
+Local builds produce executables. [GitHub Actions](.github/workflows/ci.yml) also packages a Windows ZIP, a macOS app bundle (`Clouck.app`) and a Linux tar.gz archive.
+
+> Running Clouck requires an OpenGL-capable desktop. On Wayland, stacking and positioning depend on the compositor. Exclusive full-screen apps may cover the clock.
+
+## Configuration
+
+Clouck saves preferences in `config.xml` and reads the legacy `ClouckConfig` format.
+
+| Platform | Default path |
 | --- | --- |
 | Windows | `%LOCALAPPDATA%\Clouck\Clouck\config.xml` |
 | macOS | `~/Library/Preferences/Clouck/Clouck/config.xml` |
-| Linux | `$XDG_CONFIG_HOME/Clouck/Clouck/config.xml` (defaults to `~/.config/Clouck/Clouck/config.xml`) |
+| Linux | `~/.config/Clouck/Clouck/config.xml` |
 
-## Development
+On Linux, `XDG_CONFIG_HOME` overrides `~/.config` when set.
 
-- `ui/app.slint` defines the clock and preferences.
-- `src/main.rs` coordinates the windows, timers and settings.
-- `src/clock.rs` and `src/config.rs` handle time and XML.
-- `src/platform.rs` handles window geometry and native integration.
+## Development checks
 
-CI builds all three platforms. Pushing a `v*` tag triggers release packaging and publication after checks pass. The macOS app is ad-hoc signed.
+```sh
+cargo fmt --check
+cargo clippy --locked --all-targets -- -D warnings
+cargo test --locked
+```
+
+## License
 
 Clouck source is [MIT licensed](LICENSE). Dependencies retain their own licenses. [Slint](https://slint.dev/) attribution is available in **About**.

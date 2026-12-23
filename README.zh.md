@@ -1,40 +1,89 @@
 # Clouck 浮动时钟
 
-在全屏工作时看一眼时间。使用 Rust 和 Slint 构建。 [English](README.md)
+[English](README.md) · [版本发布](https://github.com/MetalSO/clouck/releases) · [构建指南](#从源码构建)
 
-![时钟](docs/clock.png)
+Clouck 是用 Rust 和 Slint 构建的桌面浮动时钟。全屏写代码时，不用切出编辑器就能看到时间。
 
-拖动时钟移动位置，拖动右下角调整大小。右键打开设置，点击 **Quit** 退出。
+![Clouck](docs/clock.png)
 
-<img src="docs/settings.png" width="368" alt="带实时预览的时钟设置">
+## 功能与操作
 
-- 选择预设配色，也可以输入六位十六进制颜色值，如 `#F7F6EF`。
-- 调整时区、字号、背景透明度和置顶选项。点击 **Apply** 保存，直接关闭设置窗口放弃修改。
-- 点击 **Reset → Restore** 恢复默认设置和窗口位置。
+- **移动与缩放**　拖动时钟移动位置，拖动右下角调整大小。
+- **外观**　右键打开设置，预览五套配色，或输入 `#RRGGBB` 自定义文字和背景颜色。字号和背景透明度可单独调整。
+- **时区与置顶**　选择本地时间或 IANA 时区，勾选 **Always on top** 保持置顶。
+- **保存与重置**　点击 **Apply** 保存，直接关闭设置窗口放弃修改。**Reset → Restore** 同时重置外观、时区和窗口位置。
 
-## 构建
+<details>
+<summary>查看设置界面</summary>
 
-安装 rustup。项目通过 rust-toolchain.toml 指定 Rust 1.100.1。Windows 需要 MSVC 工具链及 Visual Studio C++ 构建工具。Linux 依赖见 [CI 配置](.github/workflows/ci.yml)。
+<img src="docs/settings.png" width="368" alt="时钟设置与实时预览">
+
+</details>
+
+## 从源码构建
+
+### 1. 选择源码版本
+
+构建已发布的 **v2.0.0**，在终端执行以下命令。要跟进 **main** 分支的最新改动，去掉 `--branch v2.0.0`。已有源码可直接进入仓库根目录。
 
 ```sh
-cargo run --release --locked
-cargo test --locked
-cargo fmt --check
-cargo clippy --locked --all-targets -- -D warnings
+git clone --branch v2.0.0 https://github.com/MetalSO/clouck.git
+cd clouck
 ```
 
-程序使用 Winit 和 FemtoVG，需要支持 OpenGL 的桌面环境。置顶和窗口定位受窗口管理器限制，尤其在 Wayland 下。无法保证覆盖独占全屏应用。
+### 2. 准备构建环境
 
-## 配置
+各平台都使用 [rustup](https://rustup.rs/)。[工具链文件](rust-toolchain.toml)指定 Rust **1.100.1**，[Cargo.lock](Cargo.lock) 锁定 Slint **1.19.1**。Cargo 会自动获取 Slint 依赖。
 
-兼容旧版 ClouckConfig XML。背景色按 #AARRGGBB 存储。窗口大小使用逻辑像素，位置使用物理像素，迁移后如缩放比例改变可能需要重新拖动定位。
+| 平台 | 构建要求 |
+| --- | --- |
+| Windows | 使用 MSVC 工具链。Visual Studio Build Tools 需勾选“使用 C++ 的桌面开发”，包含 Windows SDK。 |
+| macOS | 需要 Xcode 命令行工具，可运行 `xcode-select --install`。 |
+| Linux | 需要 C/C++ 编译器、pkg-config 和图形库。Ubuntu / Debian 可执行下方命令。 |
 
-| 平台 | 配置文件 |
+```sh
+sudo apt update
+sudo apt install build-essential pkg-config libxkbcommon-dev libwayland-dev libfontconfig1-dev libgl1-mesa-dev
+```
+
+### 3. 编译与运行
+
+三平台使用相同的 Cargo 命令。按需要选择一条命令，`cargo run` 会先编译再启动时钟。
+
+| 构建模式 | 仅编译 | 编译并运行 |
+| --- | --- | --- |
+| 开发版（Dev） | `cargo build --locked` | `cargo run --locked` |
+| 发布版（Release） | `cargo build --release --locked` | `cargo run --release --locked` |
+
+| 平台 | 开发版输出 | 发布版输出 |
+| --- | --- | --- |
+| Windows | `target\debug\clouck.exe` | `target\release\clouck.exe` |
+| macOS / Linux | `target/debug/clouck` | `target/release/clouck` |
+
+本地编译只生成可执行文件。[GitHub Actions](.github/workflows/ci.yml) 另行打包 Windows ZIP、macOS 应用包（`Clouck.app`）和 Linux tar.gz。
+
+> 运行需要支持 OpenGL 的桌面环境。Wayland 下的置顶和定位取决于合成器，独占全屏应用可能遮挡时钟。
+
+## 配置文件
+
+设置自动保存到 `config.xml`，兼容旧版 `ClouckConfig` 格式。
+
+| 平台 | 默认路径 |
 | --- | --- |
 | Windows | `%LOCALAPPDATA%\Clouck\Clouck\config.xml` |
 | macOS | `~/Library/Preferences/Clouck/Clouck/config.xml` |
-| Linux | `$XDG_CONFIG_HOME/Clouck/Clouck/config.xml`，默认位于 `~/.config/Clouck/Clouck/config.xml` |
+| Linux | `~/.config/Clouck/Clouck/config.xml` |
 
-推送以 v 开头的标签后，CI 在三平台检查通过时自动发布。macOS 包采用临时签名。
+Linux 若设置了 `XDG_CONFIG_HOME`，该目录会替代 `~/.config`。
+
+## 开发检查
+
+```sh
+cargo fmt --check
+cargo clippy --locked --all-targets -- -D warnings
+cargo test --locked
+```
+
+## 许可
 
 Clouck 源码采用 [MIT 许可证](LICENSE)。第三方依赖适用各自的许可证。可在 **About** 查看 [Slint](https://slint.dev/) 信息。
