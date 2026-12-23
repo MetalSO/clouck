@@ -34,7 +34,13 @@ pub fn rgb(s: &str) -> Option<u32> {
 }
 
 fn path() -> io::Result<PathBuf> {
-    let root = dirs::config_dir().ok_or_else(|| io::Error::other("No config directory"))?;
+    #[cfg(windows)]
+    let root = dirs::data_local_dir();
+    #[cfg(target_os = "macos")]
+    let root = dirs::home_dir().map(|home| home.join("Library/Preferences"));
+    #[cfg(not(any(windows, target_os = "macos")))]
+    let root = dirs::config_dir();
+    let root = root.ok_or_else(|| io::Error::other("No config directory"))?;
     Ok(root.join("Clouck").join("Clouck").join("config.xml"))
 }
 
