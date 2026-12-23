@@ -1,208 +1,40 @@
 # Clouck 浮动时钟
 
-![CI Build](https://github.com/HHSTU-IST/clouck/actions/workflows/ci.yml/badge.svg)
-![Release](https://github.com/HHSTU-IST/clouck/actions/workflows/release.yml/badge.svg)
-![code size](https://img.shields.io/github/languages/code-size/ivaquero/clouck.svg)
-![repo size](https://img.shields.io/github/repo-size/ivaquero/clouck.svg)
+在全屏工作时看一眼时间。使用 Rust 和 Slint 构建。 [English](README.md)
 
-本项目基于 Qt6 构建一个跨平台的浮动时钟。
+![时钟](docs/clock.png)
 
-## 灵感
+拖动时钟移动位置，拖动右下角调整大小。右键打开设置，点击 **Quit** 退出。
 
-全屏写代码时常常忘记时间。macOS / Linux 菜单栏上的时钟太小、不易察觉，Windows 上的也是如此。
+<img src="docs/settings.png" width="368" alt="带实时预览的时钟设置">
 
-![clock](docs/clock.png)
+- 选择预设配色，也可以输入六位十六进制颜色值，如 `#F7F6EF`。
+- 调整时区、字号、背景透明度和置顶选项。点击 **Apply** 保存，直接关闭设置窗口放弃修改。
+- 点击 **Reset → Restore** 恢复默认设置和窗口位置。
 
-[English README](README.md)
+## 构建
 
-## ✨ 功能特性
+安装 rustup。项目通过 rust-toolchain.toml 指定 Rust 1.100.1。Windows 需要 MSVC 工具链及 Visual Studio C++ 构建工具。Linux 依赖见 [CI 配置](.github/workflows/ci.yml)。
 
-- [x] **跨平台**
-  - [x] macOS
-  - [x] Windows
-  - [x] Linux
-- [x] **主窗口**
-  - [x] 总在最前
-  - [x] 无边框
-  - [x] 拖拽移动
-  - [x] 可调整大小
-  - [x] 全屏模式下显示
-- [x] **样式**
-  - [x] 右键菜单
-  - [x] 设置背景颜色
-  - [x] 透明背景
-  - [x] 设置字体颜色
-  - [x] 设置字体大小
-- [x] **可配置**（XML）
-  - [x] 读取设置
-  - [x] 写入设置
-  - [x] 重置设置
-- [x] **时区**
-  - [x] 选择时区
-
-## 快速开始
-
-### 安装
-
-Windows 用户可通过 Scoop 安装。在 PowerShell 中执行：
-
-```powershell
-# 已安装 Scoop 可跳过此行
-irm get.scoop.sh | iex
-
-scoop bucket add extras-plus https://github.com/Scoopforge/Extras-Plus
-scoop install clouck
+```sh
+cargo run --release --locked
+cargo test --locked
+cargo fmt --check
+cargo clippy --locked --all-targets -- -D warnings
 ```
 
-### 构建与运行
-
-#### Windows：用 Scoop 安装构建环境
-
-Scoop 可以一次装好 MSYS2 和全部构建依赖。在 PowerShell 中执行：
-
-```powershell
-# 已安装 Scoop 可跳过此行
-irm get.scoop.sh | iex
-
-scoop bucket add extras-cn https://github.com/Scoopforge/Extras-CN
-scoop install msys2-cn
-```
-
-从开始菜单打开 **UCRT64**（或执行 `ucrt64`），安装构建包：
-
-```bash
-pacman -Syu
-pacman -S mingw-w64-ucrt-x86_64-toolchain \
-          mingw-w64-ucrt-x86_64-cmake \
-          mingw-w64-ucrt-x86_64-ninja \
-          mingw-w64-ucrt-x86_64-qt6-base
-```
-
-在同一 UCRT64 终端中运行 `./build.sh`，产物为 `build/windows/Clouck.exe`。
-换用其他终端可能导致编译器找不到 Qt 的 CMake 包。
-
-#### 一键构建（推荐）
-
-```bash
-# 一键构建（CMake，输出到 build/<平台>/ 目录）
-./build.sh
-
-# 运行应用
-./build/macos/Clouck.app/Contents/MacOS/Clouck  # macOS
-./build/linux/Clouck                            # Linux
-./build/windows/Clouck.exe                      # Windows
-```
-
-#### 手动构建
-
-```bash
-# 清理旧的构建文件
-./clean.sh
-
-# 配置 + 编译
-cmake -B build/<平台> -S . -DCMAKE_BUILD_TYPE=Release
-cmake --build build/<平台> --config Release
-```
-
-## 🚀 GitHub Actions
-
-本项目使用 GitHub Actions 进行自动构建与发布：
-
-### CI/CD 工作流
-
-- **CI Build**：每次推送/PR 在所有平台上验证构建
-- **Release**：为打了标签的版本生成分发包
-
-### 下载预编译二进制
-
-前往 [Releases](https://github.com/ivaquero/clouck/releases) 页面下载各平台的预编译包：
-
-- **macOS**：DMG 安装包，内含原生应用包
-- **Windows**：ZIP 包，含运行时依赖（已裁剪无用模块）
-- **Linux**：TAR.ZSTD 包，含共享库
-
-### 创建发布
-
-1. 打新版本标签：
-
-   ```bash
-   git tag v1.0.0
-   git push origin v1.0.0
-   ```
-
-2. GitHub Actions 会自动构建并为所有平台创建带二进制附件的发布
+程序使用 Winit 和 FemtoVG，需要支持 OpenGL 的桌面环境。置顶和窗口定位受窗口管理器限制，尤其在 Wayland 下。无法保证覆盖独占全屏应用。
 
 ## 配置
 
-设置保存在 Qt 标准配置目录下的 `config.xml`（Windows 为 `%APPDATA%`，macOS 为 `~/Library/Application Support`，Linux 为 `~/.config`），而不是启动目录。这样从 Finder、资源管理器或桌面快捷方式启动时设置也能保留。仓库中的 `config.xml` 仅为参考模板，运行时不读取。
+兼容旧版 ClouckConfig XML。背景色按 #AARRGGBB 存储。窗口大小使用逻辑像素，位置使用物理像素，迁移后如缩放比例改变可能需要重新拖动定位。
 
-选项：
+| 平台 | 配置文件 |
+| --- | --- |
+| Windows | `%LOCALAPPDATA%\Clouck\Clouck\config.xml` |
+| macOS | `~/Library/Preferences/Clouck/Clouck/config.xml` |
+| Linux | `$XDG_CONFIG_HOME/Clouck/Clouck/config.xml`，默认位于 `~/.config/Clouck/Clouck/config.xml` |
 
-- **FontColor**：十六进制格式的字体颜色
-- **BackgroundColor**：带 alpha 透明度的背景颜色
-- **FontSize**：字体大小（磅，限制在 8-72）
-- **AlwaysOnTop**：窗口是否总在最前
-- **WindowPosition**：窗口位置坐标
-- **WindowSize**：窗口尺寸（像素，最小 100x50）
-- **TimeZone**：IANA 时区标识（如 `America/New_York`）；留空表示跟随系统本地时间
+推送以 v 开头的标签后，CI 在三平台检查通过时自动发布。macOS 包采用临时签名。
 
-首次修改设置时会创建该文件；无效或缺失的值会回退到默认值。
-
-## 使用方法
-
-- **移动**：鼠标左键点击并拖拽
-- **菜单**：右键打开上下文菜单
-- **自定义**：调整颜色、字体大小、总在最前
-- **透明背景**：在"设置背景颜色"中调节 alpha 通道
-- **时区**："选择时区"列出所有 IANA 时区及一个"Local Time"选项
-- **配置**：设置保存到 `config.xml`，跨会话保留
-
-### 项目结构
-
-```text
-clouck/
-├── src/                     # 源代码目录
-│   ├── CMakeLists.txt       # 目标定义
-│   └── *.cpp / *.h / *.mm
-├── build/                   # 构建输出（build/windows、build/macos、build/linux）
-├── doc/                     # 文档图片
-├── config.xml               # XML配置文件
-├── Info.plist.in            # macOS应用包Info.plist模板
-├── build.sh                 # 一键构建脚本
-├── clean.sh                 # 清理脚本
-├── CMakeLists.txt           # 顶层CMake文件
-└── README.md
-```
-
-### 构建输出管理
-
-- 所有编译输出进入对应平台的 `build/<平台>/` 目录
-- 该目录会生成 `compile_commands.json`，供 clangd / IntelliSense 使用
-- 使用 `./clean.sh` 可移除全部构建目录
-- 使用 `./build.sh` 进行完整的一键构建
-
-## 技术特点
-
-- **Qt6 框架**：使用最新的 Qt6 库（Core / Gui / Widgets）
-- **透明窗口**：支持 RGBA 透明背景
-- **定时器更新**：每秒刷新时钟显示
-- **跨时区显示**：可切换到任意 IANA 时区或跟随系统本地时间
-- **设置管理**：使用 `config.xml`（XML）持久化用户偏好
-- **事件处理**：自定义鼠标事件实现拖拽与缩放
-
-## 后续计划
-
-- 闹钟功能
-- UI/UX 增强
-
-## 需求
-
-- Qt6（Core、Gui、Widgets）
-- 支持 C++20 的编译器
-- CMake 3.16+
-
-Windows 用户按上文的 Scoop + MSYS2 UCRT64 步骤可一次装齐。
-
-## 许可
-
-详见 LICENSE 文件。
+Clouck 源码采用 [MIT 许可证](LICENSE)。第三方依赖适用各自的许可证。可在 **About** 查看 [Slint](https://slint.dev/) 信息。

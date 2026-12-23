@@ -1,195 +1,50 @@
-# ☁ Clouck
+# Clouck
 
-![CI Build](https://github.com/HHSTU-IST/clouck/actions/workflows/ci.yml/badge.svg)
-![Release](https://github.com/HHSTU-IST/clouck/actions/workflows/release.yml/badge.svg)
-![code size](https://img.shields.io/github/languages/code-size/ivaquero/clouck.svg)
-![repo size](https://img.shields.io/github/repo-size/ivaquero/clouck.svg)
+A small floating clock for full-screen work, built with Rust and Slint. [中文](README.zh.md)
 
-This project aims to build a cross-platform floating clock based on Qt6.
+![Clouck](docs/clock.png)
 
-## Motivation
+Drag to move. Drag the lower-right corner to resize. Right-click to open preferences or quit.
 
-When coding in full screen mode, I often forget the time.
-When on macOS / Linux, the clock on the menu bar is too small to be noticeable, so is the clock on Windows.
+Choose a palette or enter custom #RRGGBB colors. Preview changes to background opacity, font size and time zone before selecting **Apply**. Close the panel to discard edits. **Reset → Restore** also resets window placement.
 
-![clock](docs/clock.png)
+<details>
+<summary>Preferences</summary>
 
-中文文档：[README.zh.md](README.zh.md).
+<img src="docs/settings.png" width="368" alt="Clouck preferences with live preview">
 
-## ✨ Features
+</details>
 
-- [x] **Cross Platform**
-  - [x] MacOS
-  - [x] Windows
-  - [x] Linux
-- [x] **Main Window**
-  - [x] Always On Top
-  - [x] Frameless
-  - [x] Drag and Move
-  - [x] Resizable
-  - [x] Show in Fullscreen Mode
-- [x] **Style**
-  - [x] Right Click Menu
-  - [x] Set Background Color
-  - [x] Transparent Background
-  - [x] Set Font Color
-  - [x] Set FontSize
-- [x] **Tweakable** (XML)
-  - [x] Read Settings
-  - [x] Write Settings
-  - [x] Reset Settings
-- [x] **Time Zone**
-  - [x] Select Time Zone
+## Build
 
-## Quick Start
+Install rustup. The project pins Rust 1.100.1 in rust-toolchain.toml. On Windows use the MSVC toolchain and Visual Studio C++ build tools. Linux build dependencies are listed in [CI](.github/workflows/ci.yml).
 
-### Install
-
-```powershell
-# Skip this line if Scoop is already installed
-irm get.scoop.sh | iex
-
-scoop bucket add extras-plus https://github.com/Scoopforge/Extras-Plus
-scoop install clouck
+```sh
+cargo run --release --locked
+cargo test --locked
+cargo fmt --check
+cargo clippy --locked --all-targets -- -D warnings
 ```
 
-### Build and Run
+The app uses the Winit backend and FemtoVG renderer. A graphical desktop with OpenGL support is required. Window stacking and positioning depend on the compositor, especially on Wayland. Exclusive full-screen overlays are not guaranteed.
 
-#### Windows: install the toolchain with Scoop
+## Settings
 
-Scoop can install MSYS2 and every build dependency. Run this in PowerShell:
+The XML reader accepts the legacy ClouckConfig format. The background uses #AARRGGBB on disk. Window size is logical, position is in physical pixels. Check placement after migrating between scaling factors.
 
-```powershell
-scoop bucket add extras
-scoop install msys2
-```
+| Platform | File |
+| --- | --- |
+| Windows | `%LOCALAPPDATA%\Clouck\Clouck\config.xml` |
+| macOS | `~/Library/Preferences/Clouck/Clouck/config.xml` |
+| Linux | `$XDG_CONFIG_HOME/Clouck/Clouck/config.xml` (defaults to `~/.config/Clouck/Clouck/config.xml`) |
 
-Open **UCRT64** from the Start menu (or run `ucrt64`) and install the packages:
+## Development
 
-```bash
-pacman -Syu
-pacman -S mingw-w64-ucrt-x86_64-toolchain \
-          mingw-w64-ucrt-x86_64-cmake \
-          mingw-w64-ucrt-x86_64-ninja \
-          mingw-w64-ucrt-x86_64-qt6-base
-```
+- `ui/app.slint` defines the clock and preferences.
+- `src/main.rs` coordinates the windows, timers and settings.
+- `src/clock.rs` and `src/config.rs` handle time and XML.
+- `src/platform.rs` handles window geometry and native integration.
 
-Run `./build.sh` from that same UCRT64 shell; it produces `build/windows/Clouck.exe`.
-Using a different shell can hide the Qt CMake package from the compiler.
+CI builds all three platforms. Pushing a `v*` tag triggers release packaging and publication after checks pass. The macOS app is ad-hoc signed.
 
-#### Quick Build (Recommended)
-
-```bash
-# One-click build (CMake, output goes to build/<platform>/)
-./build.sh
-
-# Run application
-./build/macos/Clouck.app/Contents/MacOS/Clouck  # macOS
-./build/linux/Clouck                            # Linux
-./build/windows/Clouck.exe                      # Windows
-```
-
-#### Manual Build
-
-```bash
-# Clean build files
-./clean.sh
-
-# Configure + build
-cmake -B build/<platform> -S . -DCMAKE_BUILD_TYPE=Release
-cmake --build build/<platform> --config Release
-```
-
-## 🚀 GitHub Actions
-
-This project uses GitHub Actions for automated building and releasing:
-
-### CI/CD Workflows
-
-- **CI Build**: Validates builds on all platforms for every push/PR
-- **Release**: Creates distributable packages for tagged releases
-
-### Download Pre-built Binaries
-
-Visit the [Releases](https://github.com/ivaquero/clouck/releases) page to download pre-built binaries for:
-
-- **macOS**: DMG installer with native app bundle
-- **Windows**: ZIP package with runtime dependencies (modules pruned)
-- **Linux**: TAR.ZSTD package with shared libraries
-
-### Creating a Release
-
-1. Tag a new version:
-
-   ```bash
-   git tag v1.0.0
-   git push origin v1.0.0
-   ```
-
-2. GitHub Actions will automatically build and create a release with binaries for all platforms
-
-### Configuration
-
-Settings are stored in `config.xml` under Qt's standard config directory (`%APPDATA%` on Windows, `~/Library/Application Support` on macOS, `~/.config` on Linux), not in the launch directory. This is what allows settings to persist when the app is started from Finder, Explorer or a desktop shortcut. The `config.xml` in this repository is a reference template and is not read at runtime.
-
-Options:
-
-- **FontColor**: Font color in hex format
-- **BackgroundColor**: Background color with alpha transparency
-- **FontSize**: Font size in points, clamped to 8-72
-- **AlwaysOnTop**: Window always stays on top
-- **WindowPosition**: Window position coordinates
-- **WindowSize**: Window size in pixels, minimum 100x50
-- **TimeZone**: IANA timezone id (e.g. `America/New_York`); empty means system local time
-
-The file is created on the first settings change. Invalid or missing values fall back to defaults.
-
-### Usage
-
-- **Move**: Left-click and drag
-- **Menu**: Right-click for context menu
-- **Customize**: Change colors, font size, always-on-top behavior
-- **Transparent Background**: In "Set Background Color", adjust the alpha channel
-- **Time Zone**: "Select Time Zone" lists all IANA zones plus a "Local Time" option
-- **Configuration**: Settings are saved to `config.xml` and persist between sessions
-
-### Project Structure
-
-```text
-clouck/
-├── src/                     # Source code
-│   ├── CMakeLists.txt       # Target definition
-│   └── *.cpp / *.h / *.mm
-├── build/                   # Build output (build/windows, build/macos, build/linux)
-├── doc/                     # Documentation assets
-├── config.xml               # XML configuration file
-├── Info.plist.in            # macOS bundle Info.plist template
-├── build.sh                 # One-click build script
-├── clean.sh                 # Clean script
-├── CMakeLists.txt           # Top-level CMake file
-└── README.md
-```
-
-### Build Output Management
-
-- All compilation output goes to the platform-specific `build/<platform>/` directory
-- `compile_commands.json` is generated there for clangd / IntelliSense
-- Use `./clean.sh` to remove all build directories
-- Use `./build.sh` for complete one-click build
-
-### Next Steps
-
-- Alarm functionality
-- Enhanced UI/UX
-
-## Requirements
-
-- Qt6 (Core, Gui, Widgets)
-- C++20 compatible compiler
-- CMake 3.16+
-
-On Windows, the Scoop + MSYS2 UCRT64 steps above provide all three.
-
-## License
-
-See LICENSE file for details.
+Clouck source is [MIT licensed](LICENSE). Dependencies retain their own licenses. [Slint](https://slint.dev/) attribution is available in **About**.

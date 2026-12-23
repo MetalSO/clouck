@@ -1,68 +1,59 @@
-name: CI Build
-
+name: Clouck
 on:
   push:
-    branches: [main, master]
-    paths:
-      - "**.cpp"
-      - "**.h"
-      - "**.pro"
-      - "CMakeLists.txt"
-      - "src/CMakeLists.txt"
-      - ".github/workflows/ci.yml"
   pull_request:
-    branches: [main, master]
-    paths:
-      - "**.cpp"
-      - "**.h"
-      - "**.pro"
-      - "CMakeLists.txt"
-      - "src/CMakeLists.txt"
-      - ".github/workflows/ci.yml"
+  workflow_dispatch:
 
-# Cancel superseded runs on the same ref so rapid pushes don't queue several
-# arm64 macOS jobs at once (arm64 runners have limited capacity).
-concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+permissions:
+  contents: read
 
 jobs:
   build:
     strategy:
       fail-fast: false
       matrix:
-        # macos-latest is the arm64 (Apple Silicon) runner. We intentionally
-        # keep arm64 so the produced binaries match the released dmg.
-        os: [windows-latest, macos-latest]
-
+        os: [windows-latest, macos-latest, ubuntu-latest]
     runs-on: ${{ matrix.os }}
-
     steps:
-      - uses: actions/checkout@v7
-
-      - name: Setup MSVC Environment
+      - uses: actions/checkout@v4
+      - run: rustup show active-toolchain
+      - name: Install Linux dependencies
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libxkbcommon-dev libwayland-dev libfontconfig1-dev libgl1-mesa-dev
+      - run: cargo fmt --check
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo test --locked
+      - run: cargo build --locked --release
+      - name: Package Windows
         if: runner.os == 'Windows'
-        uses: ilammy/msvc-dev-cmd@v1
-
-      - name: Install Qt
-        uses: jurplel/install-qt-action@v4
+        run: Compress-Archive -Path target/release/clouck.exe,LICENSE,README.md -DestinationPath clouck-Windows.zip
+      - name: Package Linux
+        if: runner.os == 'Linux'
+        run: tar czf clouck-Linux.tar.gz LICENSE README.md -C target/release clouck
+      - name: Package macOS
+        if: runner.os == 'macOS'
+        run: |
+          mkdir -p Clouck.app/Contents/MacOS
+          cp target/release/clouck Clouck.app/Contents/MacOS/
+          cp packaging/Info.plist Clouck.app/Contents/
+          codesign --force --sign - Clouck.app
+          ditto -c -k --keepParent Clouck.app clouck-macOS.zip
+      - uses: actions/upload-artifact@v4
         with:
-          version: "6.9.*"
-          cache: true
+          name: clouck-${{ runner.os }}
+          path: clouck-${{ runner.os }}.*
+          if-no-files-found: error
 
-      - name: Configure CMake
-        run: cmake -B build -S . -DCMAKE_BUILD_TYPE=Release
-
-      - name: Build
-        run: cmake --build build --config Release
-
-      - name: Upload Build Artifact
-        uses: actions/upload-artifact@v7
+  release:
+    if: startsWith(github.ref, 'refs/tags/v') && github.event_name == 'push'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
         with:
-          name: Clouck-${{ runner.os }}-cmake
-          path: |
-            build/Clouck*
-            build/src/Clouck*
-            build/Release/Clouck.exe
-            build/Debug/Clouck.exe
-          if-no-files-found: warn
+          merge-multiple: true
+      - run: gh release create "$GITHUB_REF_NAME" clouck-* --generate-notes --repo "$GITHUB_REPOSITORY"
+        env:
+          GH_TOKEN: ${{ github.token }}
