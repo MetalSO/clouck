@@ -1,5 +1,9 @@
 # Clouck 浮动时钟
 
+[![Windows](https://github.com/MetalSO/clouck/actions/workflows/windows.yml/badge.svg?branch=main)](https://github.com/MetalSO/clouck/actions/workflows/windows.yml)
+[![Linux](https://github.com/MetalSO/clouck/actions/workflows/linux.yml/badge.svg?branch=main)](https://github.com/MetalSO/clouck/actions/workflows/linux.yml)
+[![macOS](https://github.com/MetalSO/clouck/actions/workflows/macos.yml/badge.svg?branch=main)](https://github.com/MetalSO/clouck/actions/workflows/macos.yml)
+
 [English](README.md) · [版本发布](https://github.com/MetalSO/clouck/releases) · [构建指南](#从源码构建)
 
 Clouck 是用 Rust 和 Slint 构建的桌面浮动时钟。全屏写代码时，不用切出编辑器就能看到时间。
@@ -60,9 +64,19 @@ sudo apt install build-essential pkg-config libxkbcommon-dev libwayland-dev libf
 | Windows | `target\debug\clouck.exe` | `target\release\clouck.exe` |
 | macOS / Linux | `target/debug/clouck` | `target/release/clouck` |
 
-本地编译只生成可执行文件。[GitHub Actions](.github/workflows/ci.yml) 另行打包 Windows ZIP、macOS 应用包（`Clouck.app`）和 Linux tar.gz。
+本地编译只生成可执行文件。[GitHub Actions](.github/workflows/build.yml) 另行打包 Windows ZIP、macOS 应用包（`Clouck.app`）和 Linux tar.gz。
 
 > 运行需要支持 OpenGL 的桌面环境。Wayland 下的置顶和定位取决于合成器，独占全屏应用可能遮挡时钟。
+
+## 发布与补发
+
+推送版本标签（如 `v2.0.1`）后，GitHub Actions 创建 Release。各平台独立上传压缩包和同名 `.sha256` 校验文件，单个平台失败不影响其他平台。
+
+补发某个平台时，打开 [Actions → Release](https://github.com/MetalSO/clouck/actions/workflows/release.yml)，点击 **Run workflow**。
+
+1. 保持工作流分支为 `main`，填写已有标签（如 `v2.0.0`）。源码取自该标签。
+2. 选择平台。macOS 默认构建 **Universal** 通用包，也可指定 Apple Silicon 或 Intel。
+3. 勾选 **Attach missing assets** 补传缺失附件。默认只生成构建产物，已有附件不会被覆盖。
 
 ## 配置文件
 

@@ -1,5 +1,9 @@
 # Clouck
 
+[![Windows](https://github.com/MetalSO/clouck/actions/workflows/windows.yml/badge.svg?branch=main)](https://github.com/MetalSO/clouck/actions/workflows/windows.yml)
+[![Linux](https://github.com/MetalSO/clouck/actions/workflows/linux.yml/badge.svg?branch=main)](https://github.com/MetalSO/clouck/actions/workflows/linux.yml)
+[![macOS](https://github.com/MetalSO/clouck/actions/workflows/macos.yml/badge.svg?branch=main)](https://github.com/MetalSO/clouck/actions/workflows/macos.yml)
+
 [中文](README.zh.md) · [Releases](https://github.com/MetalSO/clouck/releases) · [Build guide](#build-from-source)
 
 Clouck is a floating desktop clock built with Rust and Slint. Keep the time in sight while working in a full-screen editor.
@@ -60,9 +64,19 @@ The same commands work on all three platforms. Choose the command for your prefe
 | Windows | `target\debug\clouck.exe` | `target\release\clouck.exe` |
 | macOS / Linux | `target/debug/clouck` | `target/release/clouck` |
 
-Local builds produce executables. [GitHub Actions](.github/workflows/ci.yml) also packages a Windows ZIP, a macOS app bundle (`Clouck.app`) and a Linux tar.gz archive.
+Local builds produce executables. [GitHub Actions](.github/workflows/build.yml) also packages a Windows ZIP, a macOS app bundle (`Clouck.app`) and a Linux tar.gz archive.
 
 > Running Clouck requires an OpenGL-capable desktop. On Wayland, stacking and positioning depend on the compositor. Exclusive full-screen apps may cover the clock.
+
+## Releases
+
+Push a version tag such as `v2.0.1` to create a release. Each platform uploads its archive and matching `.sha256` file independently, even if another platform fails.
+
+To rebuild a platform, open [Actions → Release](https://github.com/MetalSO/clouck/actions/workflows/release.yml) and choose **Run workflow**.
+
+1. Keep the workflow branch on `main` and enter an existing tag such as `v2.0.0`. The build uses the tagged source.
+2. Choose a platform. macOS defaults to **Universal**, with Apple Silicon and Intel available separately.
+3. Select **Attach missing assets** to publish missing files. By default, the run produces workflow artifacts only. Existing release assets are preserved.
 
 ## Configuration
 

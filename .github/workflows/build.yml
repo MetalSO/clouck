@@ -1,0 +1,141 @@
+name: Build
+on:
+  workflow_call:
+    inputs:
+      platform:
+        required: true
+        type: string
+      revision:
+        type: string
+        default: ''
+      tag:
+        type: string
+        default: ''
+      architecture:
+        type: string
+        default: Universal
+      publish:
+        type: boolean
+        default: false
+
+jobs:
+  build:
+    runs-on: ${{ inputs.platform == 'Windows' && 'windows-latest' || inputs.platform == 'Linux' && 'ubuntu-latest' || inputs.architecture == 'Intel' && 'macos-15-intel' || 'macos-26' }}
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.revision || github.sha }}
+          persist-credentials: false
+      - name: Linux build dependencies
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libxkbcommon-dev libwayland-dev libfontconfig1-dev libgl1-mesa-dev
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            target
+          key: cargo-${{ runner.os }}-${{ runner.arch }}-${{ inputs.architecture }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}-${{ inputs.revision || github.sha }}
+          restore-keys: |
+            cargo-${{ runner.os }}-${{ runner.arch }}-${{ inputs.architecture }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}-
+      - run: cargo fmt --check
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo test --locked
+      - run: cargo build --locked --release
+      - name: Package Windows
+        if: runner.os == 'Windows'
+        run: Compress-Archive -Path target/release/clouck.exe,LICENSE,README.md,README.zh.md -DestinationPath clouck-Windows.zip
+      - name: Package Linux
+        if: runner.os == 'Linux'
+        run: tar czf clouck-Linux.tar.gz LICENSE README.md README.zh.md -C target/release clouck
+      - name: Package and verify macOS
+        if: runner.os == 'macOS'
+        env:
+          ARCH: ${{ inputs.architecture }}
+        run: |
+          set -euo pipefail
+          bin=Clouck.app/Contents/MacOS/clouck
+          mkdir -p Clouck.app/Contents/MacOS
+          cp packaging/Info.plist Clouck.app/Contents/
+          plutil -lint Clouck.app/Contents/Info.plist
+          case "$ARCH" in
+            Universal)
+              rustup target add x86_64-apple-darwin
+              cargo build --locked --release --target x86_64-apple-darwin
+              lipo -create target/release/clouck target/x86_64-apple-darwin/release/clouck -output "$bin"
+              lipo -verify_arch arm64 x86_64 "$bin"
+              name=clouck-macOS.zip ;;
+            "Apple Silicon")
+              cp target/release/clouck "$bin"
+              lipo -verify_arch arm64 "$bin"
+              name=clouck-macOS-arm64.zip ;;
+            Intel)
+              cp target/release/clouck "$bin"
+              lipo -verify_arch x86_64 "$bin"
+              name=clouck-macOS-x86_64.zip ;;
+            *) exit 1 ;;
+          esac
+          codesign --force --sign - Clouck.app
+          codesign --verify --deep --strict Clouck.app
+          ditto -c -k --keepParent Clouck.app "$name"
+          unzip -t "$name"
+      - name: Compute SHA-256
+        shell: bash
+        run: |
+          set -euo pipefail
+          files=(clouck-*)
+          test "${#files[@]}" -eq 1
+          file=${files[0]}
+          if [[ "$RUNNER_OS" == macOS ]]; then
+            shasum -a 256 "$file" > "$file.sha256"
+          else
+            sha256sum "$file" > "$file.sha256"
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: clouck-${{ inputs.platform }}
+          path: clouck-*
+          if-no-files-found: error
+
+  # Only the release caller grants write access. Never run checked-out code here.
+  upload:
+    if: inputs.publish
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: clouck-${{ inputs.platform }}
+      - name: Verify and attach missing files
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ inputs.tag }}
+          REVISION: ${{ inputs.revision }}
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GH_REPO/commits/refs/tags/$TAG" --jq .sha)" = "$REVISION"
+          sha256sum -c *.sha256
+          mkdir verify
+          gh release view "$TAG" --json assets --jq '.assets[].name' > existing
+          sums=(clouck-*.sha256)
+          package=${sums[0]%.sha256}
+          if grep -Fxq "$package" existing && grep -Fxq "$package.sha256" existing; then
+            gh release download "$TAG" -p "$package" -p "$package.sha256" -D verify
+            (cd verify && sha256sum -c "$package.sha256")
+            echo "Verified existing $package. Skipping upload."
+            exit 0
+          fi
+          for file in clouck-*; do
+            if ! grep -Fxq "$file" existing; then
+              gh release upload "$TAG" "$file"
+            fi
+            gh release download "$TAG" -p "$file" -D verify
+            if ! cmp "$file" "verify/$file"; then
+              echo "::error::Existing $file differs. No replacement was made."
+              exit 1
+            fi
+          done
