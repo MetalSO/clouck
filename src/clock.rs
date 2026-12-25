@@ -2,19 +2,10 @@ use jiff::{Timestamp, tz::TimeZone};
 use std::time::Duration;
 
 pub fn read(now: Timestamp, zone: &str) -> (String, Duration) {
-    let tz = if zone.is_empty() {
-        TimeZone::system()
-    } else {
-        TimeZone::get(zone).unwrap_or_else(|_| TimeZone::system())
-    };
+    let tz = TimeZone::get(zone).unwrap_or_else(|_| TimeZone::system());
     let local = now.to_zoned_datetime(tz);
     (
-        format!(
-            "{:02}:{:02}:{:02}",
-            local.hour(),
-            local.minute(),
-            local.second()
-        ),
+        local.strftime("%H:%M:%S").to_string(),
         Duration::from_millis(1000 - now.subsec_millisecond().rem_euclid(1000) as u64),
     )
 }

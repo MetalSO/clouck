@@ -17,10 +17,15 @@ pub fn drag(clock: &Clock, resize: bool) {
     });
 }
 
+pub fn resize(clock: &Clock, s: &Settings) {
+    let (width, height) = s.dimensions;
+    clock
+        .window()
+        .set_size(LogicalSize::new(width as f32, height as f32));
+}
+
 pub fn place(clock: &Clock, s: &Settings) {
     let window = clock.window();
-    let (width, height) = s.dimensions;
-    window.set_size(LogicalSize::new(width as f32, height as f32));
     window.with_winit_window(|w| {
         let size = w.outer_size();
         let reachable = |&(x, y): &(i32, i32)| {
@@ -109,3 +114,71 @@ pub fn prepare(w: &winit::window::Window) {
 
 #[cfg(not(any(windows, target_os = "macos")))]
 pub fn prepare(_: &winit::window::Window) {}
+
+pub fn double_click_delay() -> std::time::Duration {
+    #[cfg(windows)]
+    let ms = unsafe { windows_sys::Win32::UI::Input::KeyboardAndMouse::GetDoubleClickTime() };
+    #[cfg(not(windows))]
+    let ms = 400u32;
+    std::time::Duration::from_millis(ms.into())
+}
+
+fn centered(origin: i32, clock: u32, panel: u32, start: i32, span: i32) -> i32 {
+    let offset = (clock as i32 - panel as i32) / 2;
+    (origin + offset).clamp(start, start + (span - panel as i32).max(0))
+}
+
+pub fn show_panel(clock: &Clock, panel: &crate::Preferences) -> Result<(), slint::PlatformError> {
+    let window = panel.window();
+    let anchor = clock.window().position();
+    let face = clock.window().size();
+    window.set_position(anchor);
+    panel.show()?;
+    window.with_winit_window(|w| {
+        if let Some(m) = clock
+            .window()
+            .with_winit_window(|c| c.current_monitor())
+            .flatten()
+        {
+            let size = w.outer_size();
+            let (x, y, width, height) = work_area(&m);
+            w.set_outer_position(winit::dpi::PhysicalPosition::new(
+                centered(anchor.x, face.width, size.width, x, width),
+                centered(anchor.y, face.height, size.height, y, height),
+            ));
+        }
+        w.focus_window();
+    });
+    Ok(())
+}
+
+fn work_area(m: &winit::monitor::MonitorHandle) -> (i32, i32, i32, i32) {
+    #[cfg(windows)]
+    {
+        use windows_sys::Win32::Graphics::Gdi::*;
+        use winit::platform::windows::MonitorHandleExtWindows;
+        let mut info = MONITORINFO {
+            cbSize: size_of::<MONITORINFO>() as u32,
+            ..Default::default()
+        };
+        // Query the monitor's usable rectangle, excluding the taskbar.
+        unsafe {
+            if GetMonitorInfoW(m.hmonitor() as _, &mut info) != 0 {
+                let r = info.rcWork;
+                return (r.left, r.top, r.right - r.left, r.bottom - r.top);
+            }
+        }
+    }
+    let p = m.position();
+    (p.x, p.y, m.size().width as i32, m.size().height as i32)
+}
+
+#[test]
+fn panel_bounds() {
+    assert_eq!(centered(320, 200, 420, 0, 1920), 210);
+    assert_eq!(centered(500, 76, 558, 0, 1040), 259);
+    assert_eq!(centered(960, 76, 600, 0, 1040), 440);
+    assert_eq!(centered(-210, 200, 420, -1920, 1920), -420);
+    assert_eq!(centered(-1900, 200, 420, -1920, 1920), -1920);
+    assert_eq!(centered(500, 200, 600, 100, 400), 100);
+}

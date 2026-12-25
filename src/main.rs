@@ -6,7 +6,13 @@ mod platform;
 use config::{Settings, rgb};
 use slint::{
     Color, ComponentHandle, ModelRc, SharedString, Timer, TimerMode, VecModel,
-    winit_030::{EventResult, WinitWindowAccessor, winit::event::WindowEvent},
+    winit_030::{
+        EventResult, WinitWindowAccessor,
+        winit::{
+            event::WindowEvent,
+            keyboard::{Key, NamedKey},
+        },
+    },
 };
 use std::{cell::RefCell, rc::Rc, time::Duration};
 
@@ -18,23 +24,25 @@ struct App {
     settings: RefCell<Settings>,
     zones: Vec<SharedString>,
     tick: Timer,
-    save_timer: Timer,
 }
 
 impl App {
     fn refresh(self: &Rc<Self>) {
-        let now = jiff::Timestamp::now();
-        let (text, delay) = clock::read(now, &self.settings.borrow().zone);
+        let (text, delay) = clock::read(jiff::Timestamp::now(), &self.settings.borrow().zone);
         self.face.set_value(text.into());
         if self.panel.window().is_visible() {
             self.update_preview_time();
         }
+        self.tick
+            .start(TimerMode::SingleShot, delay, self.callback(Self::refresh));
+    }
+    fn callback(self: &Rc<Self>, action: fn(&Rc<Self>)) -> impl Fn() + Clone + use<> {
         let weak = Rc::downgrade(self);
-        self.tick.start(TimerMode::SingleShot, delay, move || {
+        move || {
             if let Some(app) = weak.upgrade() {
-                app.refresh();
+                action(&app);
             }
-        });
+        }
     }
     fn style(&self) {
         let s = self.settings.borrow();
@@ -43,15 +51,11 @@ impl App {
         self.face.set_ink(Color::from_argb_encoded(s.ink));
         self.face.set_paper(Color::from_argb_encoded(s.paper));
     }
-    fn open(&self) {
+    fn open(self: &Rc<Self>) {
         let p = &self.panel;
         let s = self.settings.borrow();
-        p.set_zone_index(
-            self.zones
-                .iter()
-                .position(|z| z.as_str() == s.zone)
-                .unwrap_or(0) as i32,
-        );
+        let index = self.zones.iter().position(|z| z.as_str() == s.zone);
+        p.set_zone_index(index.unwrap_or_default() as i32);
         p.set_points(s.size);
         p.set_foreground(format!("#{:06X}", s.ink & 0xffffff).into());
         p.set_backdrop(format!("#{:06X}", s.paper & 0xffffff).into());
@@ -61,17 +65,16 @@ impl App {
         p.set_confirm_reset(false);
         drop(s);
         self.preview();
-        if let Err(e) = p.show() {
+        if let Err(e) = platform::show_panel(&self.face, p) {
             eprintln!("{e}");
         }
-        p.window().with_winit_window(|w| w.focus_window());
     }
     fn zone(&self) -> &str {
-        self.zones
-            .get(self.panel.get_zone_index() as usize)
-            .filter(|_| self.panel.get_zone_index() > 0)
-            .map(|s| s.as_str())
-            .unwrap_or("")
+        let index = self.panel.get_zone_index() as usize;
+        match index {
+            0 => "",
+            _ => self.zones.get(index).map_or("", SharedString::as_str),
+        }
     }
     fn colors(&self) -> Option<(u32, u32)> {
         let p = &self.panel;
@@ -104,15 +107,14 @@ impl App {
                 self.preview();
                 return;
             };
-            let mut s = self.settings.borrow().clone();
-            platform::capture(&self.face, &mut s);
+
             Settings {
                 ink,
                 paper,
                 size: p.get_points(),
                 pinned: p.get_pinned(),
                 zone: self.zone().into(),
-                ..s
+                ..self.snapshot()
             }
         };
         if next.save().is_err() {
@@ -124,66 +126,71 @@ impl App {
         self.settings.replace(next);
         self.style();
         if reset {
+            platform::resize(&self.face, &self.settings.borrow());
             platform::place(&self.face, &self.settings.borrow());
         }
         let _ = p.hide();
         self.refresh();
     }
-    fn persist(&self) {
+    fn snapshot(&self) -> Settings {
         let mut next = self.settings.borrow().clone();
         platform::capture(&self.face, &mut next);
+        next
+    }
+    fn persist(self: &Rc<Self>) {
+        let next = self.snapshot();
         if next != *self.settings.borrow() {
-            match next.save() {
-                Ok(()) => {
-                    self.settings.replace(next);
-                }
-                Err(e) => eprintln!("{e}"),
+            if let Err(e) = next.save() {
+                return eprintln!("{e}");
             }
+            self.settings.replace(next);
         }
     }
     fn bind(self: &Rc<Self>) {
-        let weak = Rc::downgrade(self);
-        self.face.on_preferences(move || {
-            if let Some(app) = weak.upgrade() {
-                app.open()
+        let quit = || {
+            let _ = slint::quit_event_loop();
+        };
+        self.panel.on_quit_app(quit);
+        self.panel.window().on_winit_window_event(|window, event| {
+            if let WindowEvent::KeyboardInput { event, .. } = event
+                && event.state.is_pressed()
+                && event.logical_key == Key::Named(NamedKey::Escape)
+            {
+                let _ = window.hide();
+                return EventResult::PreventDefault;
+            }
+            EventResult::Propagate
+        });
+        let open = self.callback(Self::open);
+        let pending = Timer::default();
+        let delay = platform::double_click_delay();
+        let last = std::cell::Cell::new((0.0, 0.0));
+        self.face.on_preferences(move |x, y| {
+            let (px, py) = last.replace((x, y));
+            if pending.running() && (x - px).hypot(y - py) <= 6.0 {
+                pending.stop();
+                quit();
+            } else {
+                pending.start(TimerMode::SingleShot, delay, open.clone());
             }
         });
         let face = self.face.as_weak();
-        self.face.on_move_window(move |resize| {
-            if let Some(face) = face.upgrade() {
-                platform::drag(&face, resize)
-            }
-        });
-        let weak = Rc::downgrade(self);
-        self.panel.on_update_preview(move || {
-            if let Some(app) = weak.upgrade() {
-                app.preview()
-            }
-        });
+        self.face
+            .on_move_window(move |resize| platform::drag(&face.unwrap(), resize));
+        self.panel
+            .on_update_preview(self.callback(|app| app.preview()));
         let weak = Rc::downgrade(self);
         self.panel.on_apply_settings(move |reset| {
             if let Some(app) = weak.upgrade() {
-                app.apply(reset)
+                app.apply(reset);
             }
         });
-        self.panel.on_quit_app(|| {
-            let _ = slint::quit_event_loop();
-        });
-        let weak = Rc::downgrade(self);
+        let save = self.callback(Self::persist);
+        let timer = Timer::default();
+        let debounce = Duration::from_millis(350);
         self.face.window().on_winit_window_event(move |_, event| {
-            if matches!(event, WindowEvent::Moved(_) | WindowEvent::Resized(_))
-                && let Some(app) = weak.upgrade()
-            {
-                let weak = weak.clone();
-                app.save_timer.start(
-                    TimerMode::SingleShot,
-                    Duration::from_millis(350),
-                    move || {
-                        if let Some(app) = weak.upgrade() {
-                            app.persist()
-                        }
-                    },
-                );
+            if matches!(event, WindowEvent::Moved(_) | WindowEvent::Resized(_)) {
+                timer.start(TimerMode::SingleShot, debounce, save.clone());
             }
             EventResult::Propagate
         });
@@ -206,16 +213,23 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         settings: RefCell::new(Settings::load()?),
         zones,
         tick: Timer::default(),
-        save_timer: Timer::default(),
     });
     app.panel
         .set_zones(ModelRc::new(VecModel::from(app.zones.clone())));
     app.bind();
     app.style();
     app.refresh();
-    app.face.show()?;
-    app.face.window().with_winit_window(platform::prepare);
-    platform::place(&app.face, &app.settings.borrow());
+    let face = app.face.clone_strong();
+    let initial = app.settings.borrow().clone();
+    platform::resize(&face, &initial);
+    face.show()?;
+    // The native window may only become available once the event loop starts.
+    slint::spawn_local(async move {
+        if let Ok(window) = face.window().winit_window().await {
+            platform::prepare(&window);
+            platform::place(&face, &initial);
+        }
+    })?;
     slint::run_event_loop()?;
     app.persist();
     Ok(())

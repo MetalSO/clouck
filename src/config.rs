@@ -27,7 +27,8 @@ impl Default for Settings {
 }
 
 pub fn rgb(s: &str) -> Option<u32> {
-    let s = s.trim().trim_start_matches('#');
+    let s = s.trim();
+    let s = s.strip_prefix('#').unwrap_or(s);
     (s.len() == 6 && s.bytes().all(|b| b.is_ascii_hexdigit()))
         .then(|| u32::from_str_radix(s, 16).ok())
         .flatten()
@@ -138,6 +139,14 @@ mod tests {
         assert_eq!(Settings::parse(&s.xml()), Some(s));
     }
     #[test]
+    fn color_input() {
+        assert_eq!(rgb(" #aB12cd "), Some(0xab12cd));
+        assert_eq!(rgb("000000"), Some(0));
+        for input in ["##123456", "abc", "ab123x", "+12345", "00112233"] {
+            assert_eq!(rgb(input), None);
+        }
+    }
+    #[test]
     fn invalid() {
         assert!(Settings::parse("<ClouckConfig>").is_none());
         let s = Settings::parse(
@@ -146,6 +155,5 @@ mod tests {
         .unwrap();
         assert_eq!(s.zone, "");
         assert_eq!(s.size, 72);
-        assert_eq!(rgb("ab123x"), None);
     }
 }

@@ -4,18 +4,27 @@
 [![Linux](https://github.com/MetalSO/clouck/actions/workflows/linux.yml/badge.svg?branch=main)](https://github.com/MetalSO/clouck/actions/workflows/linux.yml)
 [![macOS](https://github.com/MetalSO/clouck/actions/workflows/macos.yml/badge.svg?branch=main)](https://github.com/MetalSO/clouck/actions/workflows/macos.yml)
 
-[English](README.md) · [版本发布](https://github.com/MetalSO/clouck/releases) · [构建指南](#从源码构建)
+[English](README.md) · [下载发布版](https://github.com/MetalSO/clouck/releases/latest) · [从源码构建](#从源码构建)
 
-Clouck 是用 Rust 和 Slint 构建的桌面浮动时钟。全屏写代码时，不用切出编辑器就能看到时间。
+Clouck 是一款用 Rust 和 Slint 编写的桌面浮动时钟。它显示时、分、秒，可固定在其他窗口上方，也可以显示另一个时区的时间。
 
-![Clouck](docs/clock.png)
+![深色背景的 Clouck 浮动时钟](docs/clock.png)
 
-## 功能与操作
+## 快速开始
 
-- **移动与缩放**　拖动时钟移动位置，拖动右下角调整大小。
-- **外观**　右键打开设置，预览五套配色，或输入 `#RRGGBB` 自定义文字和背景颜色。字号和背景透明度可单独调整。
-- **时区与置顶**　选择本地时间或 IANA 时区，勾选 **Always on top** 保持置顶。
-- **保存与重置**　点击 **Apply** 保存，直接关闭设置窗口放弃修改。**Reset → Restore** 同时重置外观、时区和窗口位置。
+从[发布页](https://github.com/MetalSO/clouck/releases)下载与系统对应的压缩包并解压。Windows 运行 `clouck.exe`，macOS 打开 `Clouck.app`，Linux 运行 `./clouck`。
+
+以下操作适用于当前 `main` 分支。要使用居中弹窗、右键双击退出和 Esc 关闭设置，请[从源码构建](#从源码构建)。旧版 v2.0.0 可在设置中点击 **Quit** 退出。
+
+| 操作 | 方法 |
+| --- | --- |
+| 移动或调整大小 | 拖动时钟移动，拖动右下角调整大小。下次启动会恢复位置和尺寸。 |
+| 打开设置 | 右键单击时钟，稍候片刻。设置窗会居中盖住时钟，靠近屏幕边缘时自动向内调整。 |
+| 保存或放弃修改 | 点击 **Apply** 保存。按 **Esc** 或关闭设置窗可放弃本次修改。 |
+| 恢复默认值 | 点击 **Reset → Restore**，同时重置外观、时区和窗口位置。 |
+| 退出时钟 | 在时钟上连续按两次鼠标右键，或在设置中点击 **Quit**。 |
+
+设置窗会实时预览效果。可以从五套配色中选择，或输入 `#RRGGBB` 自定义文字和背景颜色。字号和背景透明度可以单独调整。**Time zone** 可选本地时间或 IANA 时区，**Always on top** 控制置顶。
 
 <details>
 <summary>查看设置界面</summary>
@@ -26,12 +35,12 @@ Clouck 是用 Rust 和 Slint 构建的桌面浮动时钟。全屏写代码时，
 
 ## 从源码构建
 
-### 1. 选择源码版本
+### 1. 获取源码
 
-构建已发布的 **v2.0.0**，在终端执行以下命令。要跟进 **main** 分支的最新改动，去掉 `--branch v2.0.0`。已有源码可直接进入仓库根目录。
+以下命令获取最新的 `main` 分支。已有源码可直接进入仓库根目录。要复现特定版本，可在 `git clone` 后加上对应标签，例如 `--branch v2.0.0`。
 
 ```sh
-git clone --branch v2.0.0 https://github.com/MetalSO/clouck.git
+git clone https://github.com/MetalSO/clouck.git
 cd clouck
 ```
 
@@ -68,19 +77,9 @@ sudo apt install build-essential pkg-config libxkbcommon-dev libwayland-dev libf
 
 > 运行需要支持 OpenGL 的桌面环境。Wayland 下的置顶和定位取决于合成器，独占全屏应用可能遮挡时钟。
 
-## 发布与补发
-
-推送版本标签（如 `v2.0.1`）后，GitHub Actions 创建 Release。各平台独立上传压缩包和同名 `.sha256` 校验文件，单个平台失败不影响其他平台。
-
-补发某个平台时，打开 [Actions → Release](https://github.com/MetalSO/clouck/actions/workflows/release.yml)，点击 **Run workflow**。
-
-1. 保持工作流分支为 `main`，填写已有标签（如 `v2.0.0`）。源码取自该标签。
-2. 选择平台。macOS 默认构建 **Universal** 通用包，也可指定 Apple Silicon 或 Intel。
-3. 勾选 **Attach missing assets** 补传缺失附件。默认只生成构建产物，已有附件不会被覆盖。
-
 ## 配置文件
 
-设置自动保存到 `config.xml`，兼容旧版 `ClouckConfig` 格式。
+移动和缩放会自动保存，其他设置点击 **Apply** 后写入 `config.xml`。兼容旧版 `ClouckConfig` 格式。若 XML 损坏，程序会在同一目录备份为 `config.invalid.xml`，然后使用默认值。
 
 | 平台 | 默认路径 |
 | --- | --- |
@@ -97,6 +96,16 @@ cargo fmt --check
 cargo clippy --locked --all-targets -- -D warnings
 cargo test --locked
 ```
+
+## 发布与补发
+
+推送版本标签（如 `v2.0.1`）后，GitHub Actions 创建 Release。各平台独立上传压缩包和同名 `.sha256` 校验文件，单个平台失败不影响其他平台。
+
+补发某个平台时，打开 [Actions → Release](https://github.com/MetalSO/clouck/actions/workflows/release.yml)，点击 **Run workflow**。
+
+1. 保持工作流分支为 `main`，填写已有标签（如 `v2.0.0`）。源码取自该标签。
+2. 选择平台。macOS 默认构建 **Universal** 通用包，也可指定 Apple Silicon 或 Intel。
+3. 勾选 **Attach missing assets** 补传缺失附件。默认只生成构建产物，已有附件不会被覆盖。
 
 ## 许可
 
