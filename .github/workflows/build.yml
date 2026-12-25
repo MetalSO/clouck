@@ -28,6 +28,12 @@ jobs:
         with:
           ref: ${{ inputs.revision || github.sha }}
           persist-credentials: false
+      - name: Set packaged version
+        if: inputs.tag != ''
+        shell: bash
+        env:
+          TAG: ${{ inputs.tag }}
+        run: echo "CLOUCK_VERSION=${TAG#v}" >> "$GITHUB_ENV"
       - name: Linux build dependencies
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libxkbcommon-dev libwayland-dev libfontconfig1-dev libgl1-mesa-dev
@@ -60,6 +66,11 @@ jobs:
           bin=Clouck.app/Contents/MacOS/clouck
           mkdir -p Clouck.app/Contents/MacOS
           cp packaging/Info.plist Clouck.app/Contents/
+          if [[ -n "${CLOUCK_VERSION:-}" ]]; then
+            for key in CFBundleVersion CFBundleShortVersionString; do
+              plutil -replace "$key" -string "${CLOUCK_VERSION%%-*}" Clouck.app/Contents/Info.plist
+            done
+          fi
           plutil -lint Clouck.app/Contents/Info.plist
           case "$ARCH" in
             Universal)

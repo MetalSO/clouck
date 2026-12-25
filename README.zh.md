@@ -1,8 +1,7 @@
 # Clouck 浮动时钟
 
-[![Windows](https://github.com/MetalSO/clouck/actions/workflows/windows.yml/badge.svg?branch=main)](https://github.com/MetalSO/clouck/actions/workflows/windows.yml)
-[![Linux](https://github.com/MetalSO/clouck/actions/workflows/linux.yml/badge.svg?branch=main)](https://github.com/MetalSO/clouck/actions/workflows/linux.yml)
-[![macOS](https://github.com/MetalSO/clouck/actions/workflows/macos.yml/badge.svg?branch=main)](https://github.com/MetalSO/clouck/actions/workflows/macos.yml)
+[![Release](https://github.com/MetalSO/clouck/actions/workflows/release.yml/badge.svg?branch=main&event=push)](https://github.com/MetalSO/clouck/actions/workflows/release.yml)
+[![GitHub Release](https://img.shields.io/github/v/release/MetalSO/clouck)](https://github.com/MetalSO/clouck/releases/latest)
 
 [English](README.md) · [下载发布版](https://github.com/MetalSO/clouck/releases/latest) · [从源码构建](#从源码构建)
 
@@ -14,7 +13,7 @@ Clouck 是一款用 Rust 和 Slint 编写的桌面浮动时钟。它显示时、
 
 从[发布页](https://github.com/MetalSO/clouck/releases)下载与系统对应的压缩包并解压。Windows 运行 `clouck.exe`，macOS 打开 `Clouck.app`，Linux 运行 `./clouck`。
 
-以下操作适用于当前 `main` 分支。要使用居中弹窗、右键双击退出和 Esc 关闭设置，请[从源码构建](#从源码构建)。旧版 v2.0.0 可在设置中点击 **Quit** 退出。
+从 **v2.0.1** 起，设置窗默认居中，可双击右键退出，按 Esc 关闭设置。旧版 v2.0.0 可在设置中点击 **Quit** 退出。
 
 | 操作 | 方法 |
 | --- | --- |
@@ -99,7 +98,11 @@ cargo test --locked
 
 ## 发布与补发
 
-推送版本标签（如 `v2.0.1`）后，GitHub Actions 创建 Release。各平台独立上传压缩包和同名 `.sha256` 校验文件，单个平台失败不影响其他平台。
+推送到 `main` 即可触发发布，无需手动打标签。Windows、Linux 和 macOS 通用包全部构建成功并通过 SHA-256 校验后，工作流会为该提交创建标签和 Release，附上三个压缩包及各自的校验文件。拉取请求只运行检查和构建。
+
+版本号以 `Cargo.toml` 的包版本为起点，补丁号加上此后主线的提交数。例如，设置为 `2.0.1` 的提交发布为 `v2.0.1`，下一个主线提交为 `v2.0.2`。切换版本系列时同步更新 `Cargo.toml` 和 `Cargo.lock`。同一提交重跑不会覆盖已发布的版本。
+
+构建失败时可重跑失败的任务。若已有更新的推送，旧构建会跳过发布，因此版本号可能不连续。也可以直接推送独立的版本标签触发发布。
 
 补发某个平台时，打开 [Actions → Release](https://github.com/MetalSO/clouck/actions/workflows/release.yml)，点击 **Run workflow**。
 

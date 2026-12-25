@@ -1,6 +1,7 @@
 name: Release
 on:
   push:
+    branches: [main]
     tags: ['v*']
   workflow_dispatch:
     inputs:
@@ -28,12 +29,15 @@ permissions:
 jobs:
   prepare:
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
     outputs:
       sha: ${{ steps.version.outputs.sha }}
       tag: ${{ steps.version.outputs.tag }}
     steps:
+      - uses: actions/checkout@v4
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        with:
+          fetch-depth: 0
+          persist-credentials: false
       - id: version
         env:
           GH_TOKEN: ${{ github.token }}
@@ -42,16 +46,29 @@ jobs:
           PUBLISH: ${{ inputs.publish }}
         run: |
           set -euo pipefail
-          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([.-][a-zA-Z0-9.-]+)?$ ]] || exit 1
-          sha=$(gh api "repos/$GH_REPO/commits/refs/tags/$TAG" --jq .sha)
+          if [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF" == refs/heads/main ]]; then
+            # Count first-parent commits since the package version changed.
+            base=$(git log -1 --first-parent -G '^version = "' --format=%H -- Cargo.toml)
+            test -n "$base"
+            offset=$(git rev-list --first-parent --count "$base..HEAD")
+            version=$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml","rb"))["package"]["version"])')
+            [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+            TAG="v${version%.*}.$(( ${version##*.} + offset ))"
+            sha=$GITHUB_SHA
+            if git rev-parse --verify --quiet "refs/tags/$TAG" >/dev/null; then
+              test "$(git rev-parse "refs/tags/$TAG^{commit}")" = "$sha"
+            fi
+          else
+            [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([.-][a-zA-Z0-9.-]+)?$ ]]
+            sha=$(gh api "repos/$GH_REPO/commits/refs/tags/$TAG" --jq .sha)
+            if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+              test "$sha" = "$GITHUB_SHA"
+            elif [[ "$PUBLISH" == true ]]; then
+              gh release view "$TAG"
+            fi
+          fi
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
-          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
-            test "$sha" = "$GITHUB_SHA"
-            gh release view "$TAG" || gh release create "$TAG" --verify-tag --generate-notes
-          elif [[ "$PUBLISH" == true ]]; then
-            gh release view "$TAG"
-          fi
 
   packages:
     needs: prepare
@@ -67,4 +84,46 @@ jobs:
       revision: ${{ needs.prepare.outputs.sha }}
       tag: ${{ needs.prepare.outputs.tag }}
       architecture: ${{ inputs.architecture || 'Universal' }}
-      publish: ${{ github.event_name == 'push' || inputs.publish }}
+      publish: ${{ github.event_name == 'workflow_dispatch' && inputs.publish }}
+
+  publish:
+    if: github.event_name == 'push'
+    needs: [prepare, packages]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency: release-${{ needs.prepare.outputs.tag }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: clouck-*
+          merge-multiple: true
+      - name: Publish verified packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+        run: |
+          set -euo pipefail
+          packages=(clouck-Windows.zip clouck-Linux.tar.gz clouck-macOS.zip)
+          assets=()
+          for file in "${packages[@]}"; do
+            test -s "$file"
+            sha256sum -c "$file.sha256"
+            assets+=("$file" "$file.sha256")
+          done
+          if gh release view "$TAG" --json isDraft --jq .isDraft > draft; then
+            test "$(cat draft)" = false
+            test "$(gh api "repos/$GH_REPO/commits/refs/tags/$TAG" --jq .sha)" = "$GITHUB_SHA"
+            echo "Release $TAG already exists. Use the manual workflow to attach missing assets."
+            exit 0
+          fi
+          if [[ "$GITHUB_REF" == refs/heads/main ]]; then
+            head=$(gh api "repos/$GH_REPO/commits/main" --jq .sha)
+            if [[ "$head" != "$GITHUB_SHA" ]]; then
+              echo "A newer push superseded this build."
+              exit 0
+            fi
+          fi
+          gh release create "$TAG" --target "$GITHUB_SHA" --title "Clouck $TAG" \
+            --generate-notes "${assets[@]}"

@@ -216,6 +216,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     });
     app.panel
         .set_zones(ModelRc::new(VecModel::from(app.zones.clone())));
+    let version = option_env!("CLOUCK_VERSION").unwrap_or(env!("CARGO_PKG_VERSION"));
+    app.panel.set_version(version.into());
     app.bind();
     app.style();
     app.refresh();

@@ -83,6 +83,7 @@ export component Preferences inherits Window {
     height: 558px;
     background: #f6f5f1;
     always-on-top: true;
+    in property <string> version;
     in property <[string]> zones;
     in-out property <int> zone-index;
     in-out property <int> points;
@@ -189,7 +190,7 @@ export component Preferences inherits Window {
         TouchArea {}
         VerticalLayout {
             padding: 32px; spacing: 16px; alignment: center;
-            Text { text: "Clouck 2.0"; font-size: 24px; color: #191c20; horizontal-alignment: center; }
+            Text { text: "Clouck " + root.version; font-size: 24px; color: #191c20; horizontal-alignment: center; }
             Text { text: "Drag to move · Resize from the lower right"; color: #414448; horizontal-alignment: center; }
             AboutSlint { height: 148px; }
         }

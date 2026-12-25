@@ -1,8 +1,7 @@
 # Clouck
 
-[![Windows](https://github.com/MetalSO/clouck/actions/workflows/windows.yml/badge.svg?branch=main)](https://github.com/MetalSO/clouck/actions/workflows/windows.yml)
-[![Linux](https://github.com/MetalSO/clouck/actions/workflows/linux.yml/badge.svg?branch=main)](https://github.com/MetalSO/clouck/actions/workflows/linux.yml)
-[![macOS](https://github.com/MetalSO/clouck/actions/workflows/macos.yml/badge.svg?branch=main)](https://github.com/MetalSO/clouck/actions/workflows/macos.yml)
+[![Release](https://github.com/MetalSO/clouck/actions/workflows/release.yml/badge.svg?branch=main&event=push)](https://github.com/MetalSO/clouck/actions/workflows/release.yml)
+[![GitHub Release](https://img.shields.io/github/v/release/MetalSO/clouck)](https://github.com/MetalSO/clouck/releases/latest)
 
 [中文](README.zh.md) · [Download](https://github.com/MetalSO/clouck/releases/latest) · [Build from source](#build-from-source)
 
@@ -14,7 +13,7 @@ Clouck is a floating desktop clock built with Rust and Slint. Keep hours, minute
 
 Download and extract the archive for your system from [Releases](https://github.com/MetalSO/clouck/releases). Run `clouck.exe` on Windows, open `Clouck.app` on macOS, or run `./clouck` on Linux.
 
-These controls describe the current `main` branch. [Build from source](#build-from-source) for centered settings, double right-click to quit and Esc to dismiss settings. On v2.0.0, use **Quit** in settings.
+Version **2.0.1** adds centered settings, double right-click to quit and Esc to dismiss settings. On v2.0.0, use **Quit** in settings.
 
 | Action | How |
 | --- | --- |
@@ -99,7 +98,11 @@ cargo test --locked
 
 ## Releases
 
-Push a version tag such as `v2.0.1` to create a release. Each platform uploads its archive and matching `.sha256` file independently, even if another platform fails.
+Push to `main` to publish. Once the Windows, Linux and universal macOS packages all build and pass SHA-256 verification, the workflow tags the commit and creates a release with three archives and their checksum files. Pull requests only run checks and builds.
+
+The package version in `Cargo.toml` sets the baseline. Each subsequent first-parent commit increments the patch number. For example, the commit setting `2.0.1` releases as `v2.0.1` and the next mainline commit as `v2.0.2`. Update both `Cargo.toml` and `Cargo.lock` to start a new series. Reruns preserve existing releases.
+
+Retry failed jobs after a build failure. Superseded builds skip publication, so version numbers can have gaps. Pushing a separate version tag also triggers a release.
 
 To rebuild a platform, open [Actions → Release](https://github.com/MetalSO/clouck/actions/workflows/release.yml) and choose **Run workflow**.
 
